@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>座標獵人 Coordinate Hunter - 直角座標練習遊戲</title>
+  <!-- 引入 Google Fonts 手寫感字體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --board-bg: #1e352f; /* 深綠色黑板底色 */
+      --chalk-white: rgba(255, 255, 255, 0.9);
+      --chalk-orange: #ff9f43;
+      --chalk-yellow: #feca57;
+      --chalk-red: #ff6b6b;
+      --chalk-blue: #54a0ff;
+      --font-hand: 'Architects Daughter', 'Noto Sans TC', cursive, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #121e1a;
+      color: var(--chalk-white);
+      font-family: var(--font-hand);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      overflow-x: hidden;
+      background-image: 
+        radial-gradient(circle at 50% 50%, rgba(30, 53, 47, 0.4) 0%, rgba(18, 30, 26, 0.8) 100%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 10px);
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 15px;
+      width: 100%;
+      max-width: 800px;
+    }
+
+    h1 {
+      font-size: 2.5rem;
+      color: var(--chalk-orange);
+      text-shadow: 2px 2px 0px rgba(0,0,0,0.5);
+      letter-spacing: 2px;
+      margin-bottom: 5px;
+      display: inline-block;
+      border-bottom: 3px dashed var(--chalk-white);
+      padding-bottom: 5px;
+    }
+
+    .subtitle {
+      font-size: 1.1rem;
+      opacity: 0.8;
+      margin-top: 5px;
+    }
+
+    /* 遊戲主容器 */
+    .game-container {
+      display: flex;
+      flex-direction: row;
+      gap: 30px;
+      width: 100%;
+      max-width: 950px;
+      background-color: var(--board-bg);
+      border: 6px solid var(--chalk-white);
+      border-radius: 15px 25px 12px 20px / 20px 15px 25px 12px; /* 粉筆不規則邊框 */
+      padding: 25px;
+      box-shadow: 
+        inset 0 0 40px rgba(0,0,0,0.8),
+        0 15px 30px rgba(0,0,0,0.6);
+      position: relative;
+    }
+
+    /* 黑板粉筆筆觸質感 overlay */
+    .game-container::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: 
+        radial-gradient(circle at 30% 20%, rgba(255,255,255,0.05) 0%, transparent 50%),
+        radial-gradient(circle at 80% 70%, rgba(255,255,255,0.03) 0%, transparent 40%);
+      pointer-events: none;
+      border-radius: inherit;
+    }
+
+    /* 儀表板區域 */
+    .control-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 20px;
+      z-index: 1;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 15px;
+    }
+
+    .status-card {
+      flex: 1;
+      background: rgba(0,0,0,0.25);
+      border: 2px solid var(--chalk-white);
+      border-radius: 8px 12px 8px 10px;
+      padding: 10px 15px;
+      text-align: center;
+    }
+
+    .status-label {
+      font-size: 0.9rem;
+      opacity: 0.7;
+      text-transform: uppercase;
+      margin-bottom: 5px;
+    }
+
+    .status-value {
+      font-size: 1.8rem;
+      font-weight: bold;
+    }
+
+    .status-value.score {
+      color: var(--chalk-yellow);
+    }
+
+    .status-value.timer {
+      color: var(--chalk-red);
+    }
+
+    /* 輸入區 */
+    .input-section {
+      background: rgba(0,0,0,0.15);
+      border: 2px dashed var(--chalk-white);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .input-section h3 {
+      font-size: 1.2rem;
+      color: var(--chalk-orange);
+      margin-bottom: 5px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .coordinate-input {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.4);
+      border: 2px solid var(--chalk-white);
+      border-radius: 6px;
+      color: #fff;
+      font-family: var(--font-hand);
+      font-size: 1.5rem;
+      padding: 10px;
+      text-align: center;
+      outline: none;
+    }
+
+    .coordinate-input::placeholder {
+      color: rgba(255,255,255,0.3);
+      font-size: 1.1rem;
+    }
+
+    .coordinate-input:focus {
+      border-color: var(--chalk-orange);
+      box-shadow: 0 0 8px rgba(255, 159, 67, 0.5);
+    }
+
+    .btn-submit {
+      background: transparent;
+      border: 2px solid var(--chalk-orange);
+      border-radius: 8px;
+      color: var(--chalk-orange);
+      font-family: var(--font-hand);
+      font-size: 1.2rem;
+      font-weight: bold;
+      padding: 10px 20px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-submit:hover:not(:disabled) {
+      background: var(--chalk-orange);
+      color: #121e1a;
+      transform: scale(1.05);
+    }
+
+    .btn-submit:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      border-color: var(--chalk-white);
+      color: var(--chalk-white);
+    }
+
+    /* 歷史記錄日誌 */
+    .log-section {
+      flex: 1;
+      background: rgba(0,0,0,0.3);
+      border: 2px solid var(--chalk-white);
+      border-radius: 8px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      max-height: 180px;
+    }
+
+    .log-title {
+      font-size: 1rem;
+      color: var(--chalk-blue);
+      margin-bottom: 8px;
+      border-bottom: 1px dashed rgba(255,255,255,0.2);
+      padding-bottom: 3px;
+    }
+
+    .log-list {
+      list-style: none;
+      overflow-y: auto;
+      flex: 1;
+      font-size: 0.95rem;
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 5px;
+    }
+
+    .log-item {
+      padding: 2px 5px;
+      border-radius: 3px;
+      animation: fadeIn 0.3s ease-out;
+    }
+
+    .log-item.hit {
+      color: var(--chalk-yellow);
+      background: rgba(254, 202, 87, 0.1);
+    }
+
+    .log-item.miss {
+      color: var(--chalk-white);
+      opacity: 0.6;
+    }
+
+    .log-item.error {
+      color: var(--chalk-red);
+    }
+
+    /* 坐標系畫布 */
+    .board-wrapper {
+      position: relative;
+      background: rgba(0,0,0,0.15);
+      border: 2px solid var(--chalk-white);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+
+    canvas {
+      background: transparent;
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* 控制與重開按鈕 */
+    .action-row {
+      display: flex;
+      gap: 15px;
+    }
+
+    .btn-action {
+      flex: 1;
+      background: transparent;
+      border: 2px solid var(--chalk-white);
+      border-radius: 8px;
+      color: var(--chalk-white);
+      font-family: var(--font-hand);
+      font-size: 1.2rem;
+      padding: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+
+    .btn-action.primary {
+      border-color: var(--chalk-yellow);
+      color: var(--chalk-yellow);
+    }
+
+    .btn-action.primary:hover {
+      background: var(--chalk-yellow);
+      color: #121e1a;
+      transform: translateY(-2px);
+    }
+
+    .btn-action:hover {
+      background: var(--chalk-white);
+      color: #121e1a;
+      transform: translateY(-2px);
+    }
+
+    /* 彈出結算視窗 */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal {
+      background: var(--board-bg);
+      border: 5px solid var(--chalk-orange);
+      border-radius: 15px;
+      padding: 40px;
+      max-width: 500px;
+      width: 90%;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+      position: relative;
+    }
+
+    .modal h2 {
+      font-size: 2.2rem;
+      color: var(--chalk-orange);
+      margin-bottom: 20px;
+    }
+
+    .result-score-box {
+      background: rgba(0,0,0,0.3);
+      border: 3px dashed var(--chalk-white);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 25px;
+    }
+
+    .result-score-box p {
+      font-size: 1.2rem;
+      margin-bottom: 10px;
+    }
+
+    .result-score {
+      font-size: 4rem;
+      color: var(--chalk-yellow);
+      font-weight: bold;
+    }
+
+    /* 遊戲玩法說明 */
+    .rules-card {
+      width: 100%;
+      max-width: 950px;
+      margin-top: 20px;
+      border: 2px dashed rgba(255,255,255,0.3);
+      background: rgba(255,255,255,0.02);
+      border-radius: 10px;
+      padding: 15px 25px;
+      font-size: 0.95rem;
+    }
+
+    .rules-card h4 {
+      color: var(--chalk-orange);
+      margin-bottom: 8px;
+    }
+
+    .rules-card ul {
+      margin-left: 20px;
+    }
+
+    .rules-card li {
+      margin-bottom: 5px;
+    }
+
+    /* 響應式 */
+    @media (max-width: 900px) {
+      .game-container {
+        flex-direction: column;
+        padding: 15px;
+      }
+      canvas {
+        max-width: 100%;
+        height: auto;
+      }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>座標獵人</h1>
+    <div class="subtitle">Chalkboard Coordinate Hunter</div>
+  </header>
+
+  <!-- 遊戲主體 -->
+  <div class="game-container">
+    
+    <!-- 左側面板：數據與操作 -->
+    <div class="control-panel">
+      
+      <!-- 狀態卡片 -->
+      <div class="status-row">
+        <div class="status-card">
+          <div class="status-label">得分 (分)</div>
+          <div class="status-value score" id="score-val">0 / 10</div>
+        </div>
+        <div class="status-card">
+          <div class="status-label">倒數時間</div>
+          <div class="status-value timer" id="timer-val">60</div>
+        </div>
+      </div>
+
+      <!-- 坐標輸入區 -->
+      <div class="input-section">
+        <h3>🎯 發射探測器</h3>
+        <p style="font-size:0.9rem; opacity:0.8;">請輸入目標座標，例如 <code>2,-3</code> 或 <code>0,5</code></p>
+        <div class="input-row">
+          <input type="text" class="coordinate-input" id="coord-input" placeholder="x,y (如: -3,4)" autocomplete="off">
+          <button class="btn-submit" id="submit-btn">探測</button>
+        </div>
+      </div>
+
+      <!-- 即時探測日誌 -->
+      <div class="log-section">
+        <div class="log-title">🛰️ 探測回報日誌</div>
+        <ul class="log-list" id="log-list">
+          <li class="log-item miss">探測雷達初始化完成。請輸入座標開始...</li>
+        </ul>
+      </div>
+
+      <!-- 按鈕控制 -->
+      <div class="action-row">
+        <button class="btn-action primary" id="start-btn">重新開始</button>
+      </div>
+
+    </div>
+
+    <!-- 右側面板：座標畫布 -->
+    <div class="board-wrapper">
+      <canvas id="boardCanvas" width="450" height="450"></canvas>
+    </div>
+
+  </div>
+
+  <!-- 下方說明欄 -->
+  <div class="rules-card">
+    <h4>📐 任務簡報：</h4>
+    <ul>
+      <li>在這塊 <b>11×11</b> 的直角座標系統中，水平軸為 <b>X 軸</b> (由左到右為 <code>-5</code> 至 <code>5</code>)，垂直軸為 <b>Y 軸</b> (由下到上為 <code>-5</code> 至 <code>5</code>)。</li>
+      <li>空中有 <b>10 個隱藏的目標物</b>，請輸入座標發射探測器。</li>
+      <li>若座標正確命中，會在黑板上留下 <span style="color:var(--chalk-orange)">橘色圈圈 (O)</span> 並得分；若未命中，會留下 <span style="color:var(--chalk-white)">白色叉叉 (X)</span>。</li>
+      <li>限時 60 秒，看看你能抓到幾隻獵物！</li>
+    </ul>
+  </div>
+
+  <!-- 結算彈窗 -->
+  <div class="modal-overlay" id="result-modal">
+    <div class="modal">
+      <h2>🔔 獵人任務結束！</h2>
+      <div class="result-score-box">
+        <p>你最終獲得了：</p>
+        <div class="result-score" id="final-score">0分</div>
+        <p style="margin-top:10px; font-size:1rem; opacity:0.8;" id="feedback-text">再接再厲！</p>
+      </div>
+      <button class="btn-action primary" id="restart-modal-btn">重整再戰</button>
+    </div>
+  </div>
+
+  <!-- 音效設定 (使用 Web Audio API 生成粉筆畫線音效，不需要外部資源) -->
+  <script>
+    class SoundEffects {
+      constructor() {
+        this.ctx = null;
+      }
+      
+      init() {
+        if (!this.ctx) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+      }
+
+      playChalk() {
+        this.init();
+        if (!this.ctx) return;
+        
+        // 粉筆摩擦聲 (白噪音帶通濾波)
+        const bufferSize = this.ctx.sampleRate * 0.15; // 0.15秒
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 1000;
+        filter.Q.value = 3;
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start();
+      }
+
+      playHit() {
+        this.init();
+        if (!this.ctx) return;
+
+        // 答對的高音階清脆回饋
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc1.type = 'triangle';
+        osc1.frequency.setValueAtTime(523.25, this.ctx.currentTime); // C5
+        osc1.frequency.setValueAtTime(659.25, this.ctx.currentTime + 0.08); // E5
+
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(1046.50, this.ctx.currentTime); // C6
+
+        gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.25);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc1.start();
+        osc2.start();
+        osc1.stop(this.ctx.currentTime + 0.25);
+        osc2.stop(this.ctx.currentTime + 0.25);
+      }
+
+      playMiss() {
+        this.init();
+        if (!this.ctx) return;
+
+        // 未命中的低沉聲
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(180, this.ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(100, this.ctx.currentTime + 0.2);
+
+        gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.25);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.25);
+      }
+    }
+
+    const sfx = new SoundEffects();
+  </script>
+
+  <!-- 遊戲主邏輯 -->
+  <script>
+    const canvas = document.getElementById("boardCanvas");
+    const ctx = canvas.getContext("2d");
+    const scoreVal = document.getElementById("score-val");
+    const timerVal = document.getElementById("timer-val");
+    const coordInput = document.getElementById("coord-input");
+    const submitBtn = document.getElementById("submit-btn");
+    const logList = document.getElementById("log-list");
+    const startBtn = document.getElementById("start-btn");
+    const resultModal = document.getElementById("result-modal");
+    const finalScore = document.getElementById("final-score");
+    const restartModalBtn = document.getElementById("restart-modal-btn");
+    const feedbackText = document.getElementById("feedback-text");
+
+    const GRID_SIZE = 11; // 11x11
+    const MIN_COORD = -5;
+    const MAX_COORD = 5;
+    
+    let targets = []; // 隱藏目標座標陣列 [{x, y, hit: false}]
+    let guesses = []; // 已猜測歷史 [{x, y, isHit}]
+    let score = 0;
+    let timeLeft = 60;
+    let timerInterval = null;
+    let isPlaying = false;
+
+    // 初始化與畫圖參數
+    const width = canvas.width;
+    const height = canvas.height;
+    const padding = 40;
+    const plotWidth = width - padding * 2;
+    const plotHeight = height - padding * 2;
+    const stepX = plotWidth / (GRID_SIZE - 1);
+    const stepY = plotHeight / (GRID_SIZE - 1);
+
+    // 啟動遊戲
+    function initGame() {
+      score = 0;
+      timeLeft = 60;
+      targets = [];
+      guesses = [];
+      isPlaying = true;
+      
+      scoreVal.textContent = `0 / 10`;
+      timerVal.textContent = timeLeft;
+      logList.innerHTML = `<li class="log-item miss">探測雷達初始化完成。請輸入座標開始...</li>`;
+      coordInput.value = "";
+      coordInput.disabled = false;
+      submitBtn.disabled = false;
+
+      // 產生 10 個不重複的隨機整數座標
+      while (targets.length < 10) {
+        const x = Math.floor(Math.random() * (MAX_COORD - MIN_COORD + 1)) + MIN_COORD;
+        const y = Math.floor(Math.random() * (MAX_COORD - MIN_COORD + 1)) + MIN_COORD;
+        if (!targets.some(t => t.x === x && t.y === y)) {
+          targets.push({ x, y, hit: false });
+        }
+      }
+
+      // 開始倒數
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        timerVal.textContent = timeLeft;
+        
+        if (timeLeft <= 10) {
+          timerVal.style.color = "var(--chalk-red)";
+        } else {
+          timerVal.style.color = "var(--chalk-white)";
+        }
+
+        if (timeLeft <= 0) {
+          endGame();
+        }
+      }, 1000);
+
+      drawBoard();
+    }
+
+    // 結束遊戲
+    function endGame() {
+      isPlaying = false;
+      clearInterval(timerInterval);
+      coordInput.disabled = true;
+      submitBtn.disabled = true;
+      
+      finalScore.textContent = `${score} 分`;
+      
+      let fb = "再接再厲！相信下次你能抓到更多座標！";
+      if (score === 10) {
+        fb = "👑 神級獵手！10個座標全數命中，太完美了！";
+      } else if (score >= 7) {
+        fb = "🌟 優秀獵手！你的空間座標感十分出色！";
+      } else if (score >= 4) {
+        fb = "👍 不錯喔！多練習幾次，你抓座標的速度會更快！";
+      }
+      feedbackText.textContent = fb;
+
+      resultModal.classList.add("active");
+    }
+
+    // 座標轉換：將邏輯座標 (-5 to 5) 轉為 Canvas 畫布像素座標
+    function toPixel(lx, ly) {
+      const px = padding + (lx - MIN_COORD) * stepX;
+      // Y軸在 Canvas 中由上往下增長，所以要反過來
+      const py = padding + (MAX_COORD - ly) * stepY;
+      return { x: px, y: py };
+    }
+
+    // 座標轉換：將畫布像素點轉換成最接近的整數邏輯座標
+    function toLogical(px, py) {
+      const lx = Math.round((px - padding) / stepX) + MIN_COORD;
+      const ly = MAX_COORD - Math.round((py - padding) / stepY);
+      return {
+        x: Math.max(MIN_COORD, Math.min(MAX_COORD, lx)),
+        y: Math.max(MIN_COORD, Math.min(MAX_COORD, ly))
+      };
+    }
+
+    // 繪製粉筆線條（加入隨機抖動模擬手繪感）
+    function drawChalkLine(x1, y1, x2, y2, color = 'rgba(255,255,255,0.85)', width = 2, dash = []) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.setLineDash(dash);
+
+      // 分段繪製，加入極細微微抖動
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+      const segments = Math.max(2, Math.floor(distance / 12));
+      
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      
+      for (let i = 1; i <= segments; i++) {
+        const t = i / segments;
+        const targetX = x1 + dx * t;
+        const targetY = y1 + dy * t;
+        
+        // 加入隨機偏差
+        const jitter = (Math.random() - 0.5) * 0.7;
+        const jitterX = i === segments ? 0 : jitter;
+        const jitterY = i === segments ? 0 : jitter;
+
+        ctx.lineTo(targetX + jitterX, targetY + jitterY);
+      }
+      
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 繪製手寫字體
+    function drawChalkText(text, x, y, size = '16px', color = 'rgba(255,255,255,0.8)', align = 'center', baseline = 'middle') {
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.font = `${size} var(--font-hand)`;
+      ctx.textAlign = align;
+      ctx.textBaseline = baseline;
+      // 微妙陰影
+      ctx.shadowColor = 'rgba(0,0,0,0.5)';
+      ctx.shadowBlur = 2;
+      ctx.shadowOffsetX = 1;
+      ctx.shadowOffsetY = 1;
+      ctx.fillText(text, x, y);
+      ctx.restore();
+    }
+
+    // 繪製黑板底圖與格線
+    function drawBoard() {
+      ctx.clearRect(0, 0, width, height);
+
+      // 1. 繪製背景網格（粉筆虛線）
+      for (let i = 0; i < GRID_SIZE; i++) {
+        const lx = MIN_COORD + i;
+        const ly = MIN_COORD + i;
+
+        const startPtX = toPixel(lx, MIN_COORD);
+        const endPtX = toPixel(lx, MAX_COORD);
+        // 水平格線
+        const startPtY = toPixel(MIN_COORD, ly);
+        const endPtY = toPixel(MAX_COORD, ly);
+
+        // 如果不是軸心，畫細虛線
+        if (lx !== 0) {
+          drawChalkLine(startPtX.x, startPtX.y, endPtX.x, endPtX.y, 'rgba(255,255,255,0.12)', 1, [3, 4]);
+        }
+        if (ly !== 0) {
+          drawChalkLine(startPtY.x, startPtY.y, endPtY.x, endPtY.y, 'rgba(255,255,255,0.12)', 1, [3, 4]);
+        }
+      }
+
+      // 2. 繪製主要 X 軸、Y 軸 (實線加粗)
+      const origin = toPixel(0, 0);
+      // X 軸
+      drawChalkLine(padding - 10, origin.y, width - padding + 10, origin.y, 'rgba(255,255,255,0.7)', 3);
+      // Y 軸
+      drawChalkLine(origin.x, padding - 10, origin.x, height - padding + 10, 'rgba(255,255,255,0.7)', 3);
+
+      // 3. 繪製軸箭頭與標籤
+      // X 軸箭頭
+      drawChalkLine(width - padding + 10, origin.y, width - padding, origin.y - 6, 'rgba(255,255,255,0.7)', 2);
+      drawChalkLine(width - padding + 10, origin.y, width - padding, origin.y + 6, 'rgba(255,255,255,0.7)', 2);
+      drawChalkText('X', width - padding + 20, origin.y + 5, '18px', 'var(--chalk-orange)');
+
+      // Y 軸箭頭
+      drawChalkLine(origin.x, padding - 10, origin.x - 6, padding, 'rgba(255,255,255,0.7)', 2);
+      drawChalkLine(origin.x, padding - 10, origin.x + 6, padding, 'rgba(255,255,255,0.7)', 2);
+      drawChalkText('Y', origin.x, padding - 22, '18px', 'var(--chalk-orange)');
+
+      // 4. 繪製軸刻度標記 (數字)
+      for (let i = 0; i < GRID_SIZE; i++) {
+        const val = MIN_COORD + i;
+        if (val === 0) continue; // 跳過原點
+
+        const ptX = toPixel(val, 0);
+        const ptY = toPixel(0, val);
+
+        // X軸刻度線與字
+        drawChalkLine(ptX.x, ptX.y - 4, ptX.x, ptX.y + 4, 'rgba(255,255,255,0.6)', 1.5);
+        drawChalkText(val.toString(), ptX.x, ptX.y + 15, '13px', 'rgba(255,255,255,0.75)');
+
+        // Y軸刻度線與字
+        drawChalkLine(ptY.x - 4, ptY.y, ptY.x + 4, ptY.y, 'rgba(255,255,255,0.6)', 1.5);
+        drawChalkText(val.toString(), ptY.x - 15, ptY.y, '13px', 'rgba(255,255,255,0.75)');
+      }
+      
+      // 原點 0 標示
+      drawChalkText('0', origin.x - 10, origin.y + 10, '12px', 'rgba(255,255,255,0.5)');
+
+      // 5. 繪製玩家已猜測過的標記
+      guesses.forEach(g => {
+        const pt = toPixel(g.x, g.y);
+        if (g.isHit) {
+          // 命中橘色圈圈 O
+          drawChalkCircle(pt.x, pt.y, 10, 'var(--chalk-orange)', 2.5);
+        } else {
+          // 未命中白色叉叉 X
+          drawChalkCross(pt.x, pt.y, 8, 'rgba(255, 255, 255, 0.4)', 2);
+        }
+      });
+    }
+
+    // 繪製手繪圈圈 O
+    function drawChalkCircle(cx, cy, r, color, lineWidth) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.shadowColor = 'rgba(0,0,0,0.3)';
+      ctx.shadowBlur = 1;
+
+      // 分多個弧段手畫，使其不完全圓
+      const steps = 30;
+      ctx.beginPath();
+      
+      for (let i = 0; i <= steps; i++) {
+        const theta = (i / steps) * Math.PI * 2;
+        // 加入輕微的半徑擾動
+        const rx = r + (Math.random() - 0.5) * 0.9;
+        const ry = r + (Math.random() - 0.5) * 0.9;
+        const x = cx + rx * Math.cos(theta);
+        const y = cy + ry * Math.sin(theta);
+        
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 繪製手繪叉叉 X
+    function drawChalkCross(cx, cy, size, color, lineWidth) {
+      // 兩條交叉線，分別用 drawChalkLine 畫
+      drawChalkLine(cx - size, cy - size, cx + size, cy + size, color, lineWidth);
+      drawChalkLine(cx + size, cy - size, cx - size, cy + size, color, lineWidth);
+    }
+
+    // 處理猜測提交
+    function processGuess(inputStr) {
+      if (!isPlaying) return;
+
+      // 正規表示式解析「x,y」格式
+      const regex = /^\s*(-?\d+)\s*,\s*(-?\d+)\s*$/;
+      const match = inputStr.match(regex);
+
+      if (!match) {
+        addLog("格式錯誤！請使用「x,y」格式（例如: 2,-3）。", "error");
+        sfx.playMiss();
+        return;
+      }
+
+      const x = parseInt(match[1]);
+      const y = parseInt(match[2]);
+
+      // 範圍檢查
+      if (x < MIN_COORD || x > MAX_COORD || y < MIN_COORD || y > MAX_COORD) {
+        addLog(`範圍錯誤！座標必須在 ${MIN_COORD} 到 ${MAX_COORD} 之間。`, "error");
+        sfx.playMiss();
+        return;
+      }
+
+      // 重複猜測檢查
+      if (guesses.some(g => g.x === x && g.y === y)) {
+        addLog(`座標 (${x}, ${y}) 已經探測過了喔！`, "error");
+        sfx.playMiss();
+        return;
+      }
+
+      sfx.playChalk();
+
+      // 檢查是否命中
+      const targetIndex = targets.findIndex(t => t.x === x && t.y === y && !t.hit);
+      let isHit = false;
+
+      if (targetIndex !== -1) {
+        // 命中
+        targets[targetIndex].hit = true;
+        isHit = true;
+        score++;
+        scoreVal.textContent = `${score} / 10`;
+        addLog(`🎉 命中目標！在 (${x}, ${y}) 捕捉到一個座標信號！`, "hit");
+        sfx.playHit();
+      } else {
+        // 未命中
+        addLog(`💦 未命中。探測點 (${x}, ${y}) 沒有發現物體。`, "miss");
+        sfx.playMiss();
+      }
+
+      // 儲存猜測
+      guesses.push({ x, y, isHit });
+      
+      // 重畫黑板
+      drawBoard();
+
+      // 清空輸入框
+      coordInput.value = "";
+      coordInput.focus();
+
+      // 檢查是否已抓到全部 10 個
+      if (score === 10) {
+        setTimeout(endGame, 500);
+      }
+    }
+
+    // 增加 log 日誌
+    function addLog(text, type) {
+      const li = document.createElement("li");
+      li.className = `log-item ${type}`;
+      li.textContent = `[${new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'})}] ${text}`;
+      logList.appendChild(li);
+      
+      // 自動捲動到底部
+      logList.scrollTop = logList.scrollHeight;
+    }
+
+    // 事件監聽器
+    submitBtn.addEventListener("click", () => {
+      processGuess(coordInput.value);
+    });
+
+    coordInput.addEventListener("keypress", (e) => {
+      if (e.key === "Enter") {
+        processGuess(coordInput.value);
+      }
+    });
+
+    startBtn.addEventListener("click", () => {
+      initGame();
+    });
+
+    restartModalBtn.addEventListener("click", () => {
+      resultModal.classList.remove("active");
+      initGame();
+    });
+
+    // 點擊畫布也能取得座標輸入
+    canvas.addEventListener("mousedown", (e) => {
+      if (!isPlaying) return;
+      sfx.init(); // 啟用聲音
+
+      const rect = canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+
+      // 轉換成網格點
+      const logical = toLogical(px, py);
+      
+      // 自動將座標帶入輸入框
+      coordInput.value = `${logical.x},${logical.y}`;
+      coordInput.focus();
+    });
+
+    // 初次載入
+    initGame();
+  </script>
+
+</body>
+</html>
